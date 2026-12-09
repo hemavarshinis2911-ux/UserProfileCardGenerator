@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Profile Card Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <main class="page">
+    <section class="panel form-panel">
+      <header class="header">
+        <h1>User Profile Card Generator</h1>
+        <p class="subtitle">Enter your details to generate a formatted profile card.</p>
+      </header>
+
+      <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+      <form id="profile-form" class="profile-form" novalidate>
+        <div class="field">
+          <label for="name-input">Name <span class="required">*</span></label>
+          <input
+            type="text"
+            id="name-input"
+            name="name"
+            placeholder="e.g. Alex Rivera"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="bio-input">Bio <span class="required">*</span></label>
+            <span id="bio-counter" class="counter">0 / 250</span>
+          </div>
+          <textarea
+            id="bio-input"
+            name="bio"
+            rows="4"
+            placeholder="Write a short bio (max 250 characters)..."
+            required
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <label for="image-url-input">Image URL <span class="required">*</span></label>
+          <input
+            type="url"
+            id="image-url-input"
+            name="image_url"
+            placeholder="https://example.com/avatar.png"
+            required
+          />
+          <small class="hint">Must begin with <code>https://</code></small>
+        </div>
+
+        <button type="submit" id="submit-btn" class="submit-btn">Generate Profile Card</button>
+      </form>
+    </section>
+
+    <section class="panel preview-panel" aria-label="Generated profile card">
+      <h2>Profile Card Preview</h2>
+      <div id="card-container" class="card-container">
+        <p class="empty-state">Fill out the form and click Generate Profile Card to see your card here.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MAX_BIO = 250;
+    const form = document.getElementById("profile-form");
+    const nameInput = document.getElementById("name-input");
+    const bioInput = document.getElementById("bio-input");
+    const imageUrlInput = document.getElementById("image-url-input");
+    const bioCounter = document.getElementById("bio-counter");
+    const errorBanner = document.getElementById("error-banner");
+    const submitBtn = document.getElementById("submit-btn");
+    const cardContainer = document.getElementById("card-container");
+
+    function updateBioCounter() {
+      const length = bioInput.value.length;
+      bioCounter.textContent = `${length} / ${MAX_BIO}`;
+      bioCounter.classList.toggle("over-limit", length > MAX_BIO);
+    }
+
+    function showError(message) {
+      errorBanner.textContent = message;
+      errorBanner.hidden = false;
+    }
+
+    function clearError() {
+      errorBanner.textContent = "";
+      errorBanner.hidden = true;
+    }
+
+    function renderProfileCard(profile) {
+      cardContainer.innerHTML = "";
+
+      const card = document.createElement("article");
+      card.className = "profile-card";
+
+      const avatarWrap = document.createElement("div");
+      avatarWrap.className = "avatar-wrap";
+
+      const img = document.createElement("img");
+      img.className = "avatar";
+      img.src = profile.image_url;
+      img.alt = `${profile.name}'s profile picture`;
+      img.onerror = () => {
+        img.style.display = "none";
+        const fallback = document.createElement("div");
+        fallback.className = "avatar-fallback";
+        fallback.textContent = profile.name.charAt(0).toUpperCase() || "?";
+        avatarWrap.appendChild(fallback);
+      };
+
+      avatarWrap.appendChild(img);
+
+      const content = document.createElement("div");
+      content.className = "card-content";
+
+      const nameEl = document.createElement("h3");
+      nameEl.className = "card-name";
+      nameEl.textContent = profile.name;
+
+      const bioEl = document.createElement("p");
+      bioEl.className = "card-bio";
+      bioEl.textContent = profile.bio;
+
+      const urlBadge = document.createElement("span");
+      urlBadge.className = "card-url";
+      urlBadge.textContent = profile.image_url;
+
+      content.appendChild(nameEl);
+      content.appendChild(bioEl);
+      content.appendChild(urlBadge);
+
+      card.appendChild(avatarWrap);
+      card.appendChild(content);
+      cardContainer.appendChild(card);
+    }
+
+    bioInput.addEventListener("input", updateBioCounter);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearError();
+      submitBtn.disabled = true;
+
+      const payload = {
+        name: nameInput.value,
+        bio: bioInput.value,
+        image_url: imageUrlInput.value,
+      };
+
+      try {
+        const response = await fetch("/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          showError(data.error || `Request failed (${response.status})`);
+          return;
+        }
+
+        renderProfileCard(data);
+      } catch (err) {
+        showError("Unable to reach the server. Check that Flask is running.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
